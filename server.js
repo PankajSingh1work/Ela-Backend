@@ -300,6 +300,11 @@ app.use((err, req, res, next) => {
   });
 });
 
+app.get('/', (req, res) => {
+  res.send('Ela Backend API is running successfully 🚀');
+});
+
+
 // Enhanced 404 handler
 app.use('*', (req, res) => {
   console.log('404 - Route not found:', {
