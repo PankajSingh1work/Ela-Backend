@@ -11,6 +11,30 @@ const { validationMiddleware } = require('../utils/validation');
 
 const router = express.Router();
 
+// Helper function for environment-appropriate cookie settings
+const getCookieOptions = (maxAge) => {
+  const isProduction = process.env.NODE_ENV === 'production';
+  const isLocalhost = process.env.NODE_ENV === 'development';
+  
+  if (isLocalhost) {
+    // Localhost development settings
+    return {
+      httpOnly: true,
+      secure: false, // HTTP is okay for localhost
+      sameSite: 'lax', // Less restrictive for same-origin
+      maxAge
+    };
+  } else {
+    // Production cross-origin settings
+    return {
+      httpOnly: true,
+      secure: true, // Always secure for cross-origin
+      sameSite: 'none', // Required for cross-origin cookies
+      maxAge
+    };
+  }
+};
+
 /**
  * POST /api/auth/register
  * Register a new user with email and password
@@ -48,19 +72,9 @@ router.post('/register',
     }
 
     // Set secure HTTP-only cookies for tokens
-    res.cookie('access_token', session.access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
-      maxAge: 60 * 60 * 1000 // 1 hour
-    });
+    res.cookie('access_token', session.access_token, getCookieOptions(60 * 60 * 1000)); // 1 hour
 
-    res.cookie('refresh_token', session.refresh_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
-    });
+    res.cookie('refresh_token', session.refresh_token, getCookieOptions(7 * 24 * 60 * 60 * 1000)); // 7 days
 
     res.status(201).json({
       success: true,
@@ -69,8 +83,7 @@ router.post('/register',
           id: user.id,
           email: user.email
         },
-        access_token: session.access_token,
-        refresh_token: session.refresh_token
+        token: session.access_token // Backup for frontend storage
       }
     });
 
@@ -118,19 +131,9 @@ router.post('/login',
     }
 
     // Set secure HTTP-only cookies for tokens
-    res.cookie('access_token', session.access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
-      maxAge: 60 * 60 * 1000 // 1 hour
-    });
+    res.cookie('access_token', session.access_token, getCookieOptions(60 * 60 * 1000)); // 1 hour
 
-    res.cookie('refresh_token', session.refresh_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
-    });
+    res.cookie('refresh_token', session.refresh_token, getCookieOptions(7 * 24 * 60 * 60 * 1000)); // 7 days
 
     res.json({
       success: true,
@@ -139,8 +142,7 @@ router.post('/login',
           id: user.id,
           email: user.email
         },
-        access_token: session.access_token,
-        refresh_token: session.refresh_token
+        token: session.access_token // Backup for frontend storage
       }
     });
 
@@ -169,17 +171,14 @@ router.post('/logout', authenticateToken, async (req, res) => {
     }
 
     // Clear authentication cookies
-    res.clearCookie('access_token', {
+    const clearCookieOptions = {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax'
-    });
-
-    res.clearCookie('refresh_token', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax'
-    });
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+    };
+    
+    res.clearCookie('access_token', clearCookieOptions);
+    res.clearCookie('refresh_token', clearCookieOptions);
 
     res.json({
       success: true,
@@ -275,17 +274,14 @@ router.post('/refresh', async (req, res) => {
 
     if (!result.success) {
       // Clear invalid cookies
-      res.clearCookie('access_token', {
+      const clearCookieOptions = {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax'
-      });
-
-      res.clearCookie('refresh_token', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax'
-      });
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+      };
+      
+      res.clearCookie('access_token', clearCookieOptions);
+      res.clearCookie('refresh_token', clearCookieOptions);
 
       return res.status(401).json({
         success: false,
@@ -305,19 +301,9 @@ router.post('/refresh', async (req, res) => {
     }
 
     // Set new secure HTTP-only cookies for tokens
-    res.cookie('access_token', session.access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
-      maxAge: 60 * 60 * 1000 // 1 hour
-    });
+    res.cookie('access_token', session.access_token, getCookieOptions(60 * 60 * 1000)); // 1 hour
 
-    res.cookie('refresh_token', session.refresh_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
-    });
+    res.cookie('refresh_token', session.refresh_token, getCookieOptions(7 * 24 * 60 * 60 * 1000)); // 7 days
 
     res.json({
       success: true,
@@ -326,8 +312,7 @@ router.post('/refresh', async (req, res) => {
           id: user.id,
           email: user.email
         },
-        access_token: session.access_token,
-        refresh_token: session.refresh_token
+        token: session.access_token // Backup for frontend storage
       }
     });
 
